@@ -1,0 +1,18 @@
+-- Общий набор проверок utf8 в движке. Без экрана:
+--   <движок> --config=test.exit=1   (код выхода 0 — всё прошло)
+
+local cases = require "test.cases"
+
+function init(self)
+	local passed, failed = cases.run(print)
+	self.summary = string.format("utf8 %s (Unicode %s): %d passed, %d failed",
+		_VERSION, tostring(utf8.unicode_version), passed, failed)
+	print(self.summary)
+	if sys.get_config_int("test.exit", 0) == 1 then
+		sys.exit(failed == 0 and 0 or 1)
+	end
+end
+
+function update(self)
+	msg.post("@render:", "draw_debug_text", { text = self.summary, position = vmath.vector3(20, 620, 0), color = vmath.vector4(1, 1, 1, 1) })
+end

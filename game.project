@@ -1,19 +1,21 @@
+[project]
+title = defold-utf8
+
 [bootstrap]
 main_collection = /main/main.collectionc
 
-[script]
-shared_state = 1
+[input]
+game_binding = /input/game.input_bindingc
 
 [display]
 width = 960
 height = 640
 
-[android]
-input_method = HiddenInputField
-
-[project]
-title = utf8
+[script]
+shared_state = 1
 
 [library]
 include_dirs = utf8
 
+[test]
+exit = 0

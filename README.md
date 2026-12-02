@@ -1,40 +1,75 @@
-# UTF8
+# defold-utf8
 
-utf8 library bindings for defold
-https://github.com/starwing/luautf8
+Нативное расширение Defold: глобальная таблица `utf8` для Lua 5.1 и LuaJIT. Это переписанная с
+нуля вторая версия. Кода luautf8 в ней нет, таблицы Unicode 17 генерируются из базы символов.
 
-I use it in html and windows. But it should work everywhere.
+Расширение маленькое (около 21 КБ машинного кода) и не роняет процесс: на любых строках и аргументах
+функции возвращают значение или кидают обычную Lua-ошибку. `assert` в коде нет.
 
-If you like that repository. You can support me on patreon.
-It will help me make more items for defold.
+## Подключение
 
-[![](https://c5.patreon.com/external/logo/become_a_patron_button.png)](https://www.patreon.com/d954mas)
+```
+[project]
+dependencies#N = https://github.com/maningame/defold-utf8/archive/v2.zip
+```
 
-[!["Buy Me A Coffee"](https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png)](https://www.buymeacoffee.com/d954mas)
+## Функции
 
-## Installation
+| Функция | Что делает |
+|---|---|
+| `len(s [, i [, j]])` | число символов, начинающихся в байтах `i..j`; nil не бывает |
+| `sub(s, i [, j])` | подстрока как `string.sub`, позиции в символах |
+| `offset(s, n [, i])` | байтовая позиция n-го символа, как в Lua 5.3 |
+| `char(...)`, `codepoint(s [, i [, j]])`, `codes(s)` | кодпоинты, как в Lua 5.3; битый символ даёт U+FFFD |
+| `upper(s)`, `lower(s)` | регистр по простому отображению Unicode |
+| `fold(s)`, `ncasecmp(a, b)` | сравнение без учёта регистра |
+| `isvalid(s)` | строгая проверка: `true` или `false` и позиция битого байта |
+| `clean(s [, repl])` | замена битых серий на `repl`, по умолчанию U+FFFD; `""` вырезает |
+| `grapheme_len(s)`, `grapheme_sub(s, i [, j])`, `grapheme_indices(s)` | работа с графемами (видимыми символами) по UAX #29 |
+| `isalpha(cp)`, `isdigit(cp)`, `isspace(cp)` | классы символов любого алфавита |
+| `gmatch(s, p)`, `match(s, p [, init])` | для Druid: `"."` перебирает символы, остальное — байтовые `string.*` |
+| `charpattern`, `unicode_version` | шаблон одного символа и версия Unicode |
 
-You can use Utf8 in your own project by adding this project as a Defold library dependency. Open your game.project file and in the dependencies field under project add:
+## Битые строки
 
-https://github.com/d954mas/defold-utf8/archive/master.zip
+Символ начинается с любого байта, кроме байта продолжения (`10xxxxxx`), и забирает идущие за ним
+байты продолжения. Поэтому `len`, `sub`, `upper` и остальные спокойно работают на битых строках:
+обрезок буквы считается одним символом. Строго проверяют только `isvalid` и `clean`.
 
-Or point to the ZIP file of a specific release.
+Битые строки приходят в игру с ввода и из сети. Например, Android присылает половину эмодзи
+одиночным суррогатом. Чистить их на входе:
 
-## Examples
+```lua
+if not utf8.isvalid(action.text) then return end -- событие ввода с обрезком отбросить
+local name = utf8.clean(response.name)            -- битое из сети заменить на U+FFFD
+```
 
-More info read in library.
+## Чем отличается от Lua 5.3 и luautf8
 
-Many routines are same as Lua's string module:
-- `utf8.byte`
-- `utf8.char`
-- `utf8.find`
-- `utf8.gmatch`
-- `utf8.gsub`
-- `utf8.len`
-- `utf8.lower`
-- `utf8.match`
-- `utf8.reverse`
-- `utf8.sub`
-- `utf8.upper`
+- `len` не возвращает nil, `codepoint` и `codes` не кидают ошибку на битых байтах.
+- Паттернов с Unicode-классами нет. `match` — это обычный `string.match`; `gmatch` понимает
+  символы только для шаблона `"."`.
+- Регистр простой: `upper("ß")` остаётся `ß`, турецкой `i` нет.
+- Нет `width`, NFC, `title`, `reverse`, `insert`, `remove`, `escape`, `charpos`, `next`.
 
+## Тесты
 
+```
+test/host.sh
+```
+
+Скрипт собирает `utf8.cpp` под Lua 5.1 и LuaJIT и прогоняет на них общий набор `test/cases.lua`. Он
+сверяет регистр и классы символов по всем 1,1 млн кодпоинтов с базой Unicode и проходит официальный
+`GraphemeBreakTest`. В конце запускает фаззер под ASan/UBSan.
+
+Тот же набор в движке: собрать проект и запустить с `--config=test.exit=1`. Код выхода 0 значит,
+что все проверки прошли.
+
+## Таблицы Unicode
+
+`utf8/src/utf8_tables.h` генерирует `tools/gen_tables.py` из Unicode Character Database. Версия
+задана в скрипте. После смены версии перезапустить генератор и тесты.
+
+## Лицензия
+
+MIT. Таблицы построены по Unicode Character Database, © Unicode, Inc., Unicode License v3.
