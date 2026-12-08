@@ -1,0 +1,95 @@
+-- Every utf8 call on one screen, plus the shared test cases. Headless:
+--   <engine> --config=test.exit=1   (exit code 0 means everything passed)
+-- The debug font is ASCII only: on screen other characters show as \u{...}, the console prints them as is.
+
+local cases = require "test.cases"
+
+local TEXT = "Мир 👋🏽!"
+local BROKEN = "ok\237\184\128" -- half an emoji, the way the Android keyboard sends it
+
+local function bench(n, f)
+	local start = socket.gettime()
+	for _ = 1, n do
+		f()
+	end
+	return (socket.gettime() - start) / n * 1e6
+end
+
+-- Non-ASCII characters as \u{XXXX}, broken bytes as \xNN
+local function ascii(s)
+	return (s:gsub("[\128-\255][\128-\191]*", function(ch)
+		if utf8.isvalid(ch) then
+			return string.format("\\u{%X}", utf8.codepoint(ch))
+		end
+		return (ch:gsub(".", function(b) return string.format("\\x%02X", b:byte()) end))
+	end))
+end
+
+local function show(...)
+	local out = {}
+	for i = 1, select("#", ...) do
+		local v = select(i, ...)
+		out[i] = type(v) == "string" and string.format("%q", v) or tostring(v)
+	end
+	return table.concat(out, ", ")
+end
+
+local function iterate(...)
+	local out = {}
+	for a, b in ... do
+		out[#out + 1] = b and (a .. ":" .. b) or a
+	end
+	return table.concat(out, " ")
+end
+
+function init(self)
+	local lines = {
+		{ "TEXT", show(TEXT) },
+		{ "#TEXT", show(#TEXT) },
+		{ "utf8.len(TEXT)", show(utf8.len(TEXT)) },
+		{ "utf8.sub(TEXT, 1, 3)", show(utf8.sub(TEXT, 1, 3)) },
+		{ "utf8.offset(TEXT, 5)", show(utf8.offset(TEXT, 5)) },
+		{ "utf8.codepoint(TEXT, 1, 3)", show(utf8.codepoint(TEXT, 1, 3)) },
+		{ "utf8.char(1046, 128075)", show(utf8.char(1046, 128075)) },
+		{ "utf8.codes(\"Ёж\")", iterate(utf8.codes("Ёж")) },
+		{ "utf8.upper(TEXT)", show(utf8.upper(TEXT)) },
+		{ "utf8.lower(\"ÀÉÎ ΑΒΓ\")", show(utf8.lower("ÀÉÎ ΑΒΓ")) },
+		{ "utf8.fold(\"ЁЖ\")", show(utf8.fold("ЁЖ")) },
+		{ "utf8.ncasecmp(\"ёж\", \"ЁЖ\")", show(utf8.ncasecmp("ёж", "ЁЖ")) },
+		{ "utf8.isvalid(BROKEN)", show(utf8.isvalid(BROKEN)) },
+		{ "utf8.clean(BROKEN)", show(utf8.clean(BROKEN)) },
+		{ "utf8.len(BROKEN)", show(utf8.len(BROKEN)) },
+		{ "utf8.grapheme_len(TEXT)", show(utf8.grapheme_len(TEXT)) },
+		{ "utf8.grapheme_sub(TEXT, 5, 5)", show(utf8.grapheme_sub(TEXT, 5, 5)) },
+		{ "utf8.grapheme_indices(\"e\\204\\129👋🏽\")", iterate(utf8.grapheme_indices("e\204\129👋🏽")) },
+		{ "utf8.isalpha(1046), isdigit(1635), isspace(12288)", show(utf8.isalpha(1046), utf8.isdigit(1635), utf8.isspace(12288)) },
+		{ "utf8.gmatch(\"Ёж\", \".\")", iterate(utf8.gmatch("Ёж", ".")) },
+		{ "utf8.match(\"hp=99\", \"^(%a+)=(%d+)$\")", show(utf8.match("hp=99", "^(%a+)=(%d+)$")) },
+		{ "utf8.unicode_version", show(utf8.unicode_version) },
+	}
+
+	local passed, failed = cases.run(print)
+	local long = string.rep("Привет, мир! ", 80)
+	local summary = string.format("utf8 %s (Unicode %s): %d passed, %d failed; %d-byte text: len %.1f us, upper %.1f us",
+		_VERSION, utf8.unicode_version, passed, failed, #long,
+		bench(2000, function() return utf8.len(long) end), bench(2000, function() return utf8.upper(long) end))
+	print(summary)
+
+	-- Pad the call column by characters in the console and by escaped text on screen
+	self.lines = { summary, "" }
+	for _, line in ipairs(lines) do
+		local call, result = line[1], line[2]
+		print(call .. string.rep(" ", 34 - utf8.len(call)) .. " " .. result)
+		self.lines[#self.lines + 1] = string.format("%-52s %s", ascii(call), ascii(result))
+	end
+
+	if sys.get_config_int("test.exit", 0) == 1 then
+		sys.exit(failed == 0 and 0 or 1)
+	end
+end
+
+function update(self)
+	for i, line in ipairs(self.lines) do
+		msg.post("@render:", "draw_debug_text", { text = line, position = vmath.vector3(20, 620 - (i - 1) * 24, 0), color = vmath.vector4(1, 1, 1, 1) })
+	end
+end

@@ -1,0 +1,412 @@
+- name: utf8
+  type: table
+  desc: "UTF-8 strings for Lua 5.1 and LuaJIT: lenient on broken bytes, Unicode case, character classes and graphemes (maningame/defold-utf8)."
+  members:
+
+  - name: charpattern
+    type: string
+    desc: "Lua pattern that matches exactly one valid UTF-8 sequence; works in both Lua 5.1 and LuaJIT."
+
+  - name: unicode_version
+    type: string
+    desc: "Unicode version the tables are built from, for example \"17.0.0\"."
+
+  - name: len
+    type: function
+    desc: "Number of characters that start in bytes i..j. A broken byte is a character of its own; never returns nil."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: i
+      type: integer
+      optional: true
+      desc: "Start byte, 1 by default."
+    - name: j
+      type: integer
+      optional: true
+      desc: "End byte, -1 by default."
+    return:
+    - name: count
+      type: integer
+      desc: "Number of characters."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.len("Привет") --> 6
+        ```
+
+  - name: sub
+    type: function
+    desc: "Substring like string.sub, with positions in characters. Negative positions count from the end."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: i
+      type: integer
+      desc: "First character."
+    - name: j
+      type: integer
+      optional: true
+      desc: "Last character, -1 by default."
+    return:
+    - name: substring
+      type: string
+      desc: "Substring."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.sub("Привет", 2, 4) --> "рив"
+        ```
+
+  - name: offset
+    type: function
+    desc: "Byte position where the n-th character starts, counting from byte i (as in Lua 5.3). n = 0 gives the start of the character that contains byte i."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: n
+      type: integer
+      desc: "Character number; negative counts from the end."
+    - name: i
+      type: integer
+      optional: true
+      desc: "Byte to count from; 1 by default, or #s + 1 for n < 0."
+    return:
+    - name: position
+      type: integer
+      desc: "Byte position, or nil if there are not enough characters."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.offset("Привет", 3) --> 5
+        ```
+
+  - name: char
+    type: function
+    desc: "String from code points. Surrogates and values above 0x10FFFF raise an argument error."
+    parameters:
+    - name: '...'
+      type: integer
+      desc: "Code points."
+    return:
+    - name: s
+      type: string
+      desc: "UTF-8 string."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.char(1046, 128077) --> "Ж👍"
+        ```
+
+  - name: codepoint
+    type: function
+    desc: "Code points of the characters that start in bytes i..j (as in Lua 5.3). A broken character gives 0xFFFD."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: i
+      type: integer
+      optional: true
+      desc: "Start byte, 1 by default."
+    - name: j
+      type: integer
+      optional: true
+      desc: "End byte, i by default."
+    return:
+    - name: codepoints
+      type: integer
+      desc: "Code points, one per character."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.codepoint("Жук", 1, -1) --> 1046, 1091, 1082
+        ```
+
+  - name: codes
+    type: function
+    desc: "Iterator over characters: byte position and code point. Broken bytes give 0xFFFD."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    return:
+    - name: iterator
+      type: function
+      desc: "for position, codepoint in utf8.codes(s)"
+    examples:
+    - desc: |-
+        ```lua
+        for p, c in utf8.codes("Жук") do print(p, c) end
+        ```
+
+  - name: upper
+    type: function
+    desc: "Upper case by the simple Unicode mapping (ß stays ß). Broken bytes are copied as is."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    return:
+    - name: s
+      type: string
+      desc: "Upper-case string."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.upper("ёлка") --> "ЁЛКА"
+        ```
+
+  - name: lower
+    type: function
+    desc: "Lower case by the simple Unicode mapping. Broken bytes are copied as is."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    return:
+    - name: s
+      type: string
+      desc: "Lower-case string."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.lower("ЁЛКА") --> "ёлка"
+        ```
+
+  - name: fold
+    type: function
+    desc: "Simple case folding for case-insensitive comparison (ς and σ match, ß ≠ ss)."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    return:
+    - name: s
+      type: string
+      desc: "Case-folded string."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.fold("ẞ") --> "ß"
+        ```
+
+  - name: ncasecmp
+    type: function
+    desc: "Case-insensitive comparison of case-folded code points."
+    parameters:
+    - name: a
+      type: string
+      desc: "First string."
+    - name: b
+      type: string
+      desc: "Second string."
+    return:
+    - name: result
+      type: integer
+      desc: "-1, 0 or 1."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.ncasecmp("ЁЖИК", "ёжик") --> 0
+        ```
+
+  - name: isvalid
+    type: function
+    desc: "Strict UTF-8 check: surrogates, overlong forms, truncated sequences and values above 0x10FFFF are invalid."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    return:
+    - name: valid
+      type: boolean
+      desc: "true if the string is valid."
+    - name: position
+      type: integer
+      desc: "Position of the first broken byte, only when false."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.isvalid("a\237\184\128") --> false, 2
+        ```
+
+  - name: clean
+    type: function
+    desc: "Replaces each run of broken bytes with repl."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: repl
+      type: string
+      optional: true
+      desc: "Replacement, U+FFFD by default; an empty string removes broken bytes."
+    return:
+    - name: s
+      type: string
+      desc: "Cleaned string."
+    - name: valid
+      type: boolean
+      desc: "true if the original string was valid."
+    examples:
+    - desc: |-
+        ```lua
+        local text = utf8.clean(action.text, "")
+        ```
+
+  - name: grapheme_len
+    type: function
+    desc: "Number of graphemes, the characters a user sees: an emoji with a skin tone, a flag or an accented letter count as one (UAX #29)."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    return:
+    - name: count
+      type: integer
+      desc: "Number of graphemes."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.grapheme_len("👍🏽") --> 1
+        ```
+
+  - name: grapheme_sub
+    type: function
+    desc: "Substring like string.sub, with positions in graphemes, so emoji are never cut in half."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: i
+      type: integer
+      desc: "First grapheme."
+    - name: j
+      type: integer
+      optional: true
+      desc: "Last grapheme, -1 by default."
+    return:
+    - name: substring
+      type: string
+      desc: "Substring."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.grapheme_sub("a👍🏽b", 2, 2) --> "👍🏽"
+        ```
+
+  - name: grapheme_indices
+    type: function
+    desc: "Iterator over graphemes: byte positions of the first and the last byte."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    return:
+    - name: iterator
+      type: function
+      desc: "for first, last in utf8.grapheme_indices(s)"
+    examples:
+    - desc: |-
+        ```lua
+        for a, b in utf8.grapheme_indices(s) do print(s:sub(a, b)) end
+        ```
+
+  - name: isalpha
+    type: function
+    desc: "A letter of any script (Alphabetic property)."
+    parameters:
+    - name: codepoint
+      type: integer
+      desc: "Code point."
+    return:
+    - name: result
+      type: boolean
+      desc: "true for a letter."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.isalpha(utf8.codepoint("Ж")) --> true
+        ```
+
+  - name: isdigit
+    type: function
+    desc: "A decimal digit of any script (category Nd)."
+    parameters:
+    - name: codepoint
+      type: integer
+      desc: "Code point."
+    return:
+    - name: result
+      type: boolean
+      desc: "true for a digit."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.isdigit(0x0663) --> true
+        ```
+
+  - name: isspace
+    type: function
+    desc: "Whitespace, including no-break and wide spaces (White_Space)."
+    parameters:
+    - name: codepoint
+      type: integer
+      desc: "Code point."
+    return:
+    - name: result
+      type: boolean
+      desc: "true for whitespace."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.isspace(0x3000) --> true
+        ```
+
+  - name: gmatch
+    type: function
+    desc: "For Druid compatibility. The pattern \".\" iterates characters; any other pattern goes to string.gmatch and works on bytes."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: pattern
+      type: string
+      desc: "Pattern."
+    return:
+    - name: iterator
+      type: function
+      desc: "Iterator over matches."
+    examples:
+    - desc: |-
+        ```lua
+        for ch in utf8.gmatch("Жук", ".") do print(ch) end
+        ```
+
+  - name: match
+    type: function
+    desc: "For Druid compatibility: this is string.match, positions and pattern classes work on bytes."
+    parameters:
+    - name: s
+      type: string
+      desc: "String."
+    - name: pattern
+      type: string
+      desc: "Pattern."
+    - name: init
+      type: integer
+      optional: true
+      desc: "Start byte."
+    return:
+    - name: captures
+      type: string
+      desc: "Match or captures."
+    examples:
+    - desc: |-
+        ```lua
+        utf8.match("EF9C80", "EF9C8[0-3]")
+        ```
